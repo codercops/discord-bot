@@ -85,6 +85,9 @@ export function rankStreaks(records: CheckinRecord[], today: string): (CheckinRe
 // ---- storage and Discord ----
 
 const key = (roadmapId: string, userId: string) => `checkin:${roadmapId}:${userId}`;
+// A thread created for a check-in whose first post failed. Kept apart from the
+// check-in record so a rolled-back first check-in doesn't leave a record behind.
+const pendingThreadKey = (roadmapId: string, userId: string) => `checkin-thread:${roadmapId}:${userId}`;
 
 // KV has no compare-and-swap. Serialize the read/validate/write claim within
 // this Worker isolate so concurrent requests can't both claim the same day.
@@ -132,6 +135,8 @@ export async function recordCheckin(
 
   const today = localDate(input.now, cfg.checkinUtcOffsetMinutes);
   const recordKey = key(roadmap.id, input.userId);
+  const pendingKey = pendingThreadKey(roadmap.id, input.userId);
+  const pendingThread = await env.STATE.get(pendingKey);
   const claim = await withCheckinLock(recordKey, async () => {
     const prev = await env.STATE.get<CheckinRecord>(recordKey, "json");
     const result = applyCheckin(prev, { userId: input.userId, name: input.name, roadmap, today, day: input.day });
@@ -148,12 +153,15 @@ export async function recordCheckin(
 
   const { result, prev } = claim;
   const { record } = result;
+  if (pendingThread) record.threadId = pendingThread;
   const post = checkinPost({ userId: record.userId, roadmap, record, note: input.note, finished: result.finished });
   try {
-    record.threadId = await postToLog(env, roadmap, record, post);
+    await postToLog(env, roadmap, record, post);
   } catch (err) {
     // Release the claim if Discord rejected the post so the learner can retry.
     try {
+      // Keep a thread opened for this attempt so the retry posts there.
+      if (record.threadId && record.threadId !== prev?.threadId) await env.STATE.put(pendingKey, record.threadId);
       if (prev) await env.STATE.put(recordKey, JSON.stringify(prev));
       else await env.STATE.delete(recordKey);
     } catch {
@@ -162,15 +170,19 @@ export async function recordCheckin(
     throw err;
   }
   await env.STATE.put(recordKey, JSON.stringify(record));
-  return { result, roadmap, threadId: record.threadId };
+  if (pendingThread) await env.STATE.delete(pendingKey);
+  return { result, roadmap, threadId: record.threadId ?? undefined };
 }
 
-/** Posts into the learner's log thread, opening it first if they don't have one (or it was deleted). */
-async function postToLog(env: Env, roadmap: Roadmap, record: CheckinRecord, post: MessagePayload): Promise<string> {
+/**
+ * Posts into the learner's log thread, opening it first if they don't have one (or it was deleted).
+ * Sets `record.threadId` as soon as a new thread exists, so the caller still sees it when the post fails.
+ */
+async function postToLog(env: Env, roadmap: Roadmap, record: CheckinRecord, post: MessagePayload): Promise<void> {
   if (record.threadId) {
     try {
       await sendMessage(env, record.threadId, post);
-      return record.threadId;
+      return;
     } catch (err) {
       if (!(err instanceof DiscordError)) throw err;
       if (err.status !== 404) {
@@ -178,16 +190,15 @@ async function postToLog(env: Env, roadmap: Roadmap, record: CheckinRecord, post
         // and try once more; a second failure is a real one.
         await reopenThread(env, record.threadId);
         await sendMessage(env, record.threadId, post);
-        return record.threadId;
+        return;
       }
       // 404: the thread was deleted, so start a new one below.
     }
   }
-  const threadId = await createForumPost(env, roadmap.forum, {
+  record.threadId = await createForumPost(env, roadmap.forum, {
     name: `${record.name} · ${roadmap.name}`.slice(0, 100),
     appliedTags: roadmap.tag ? [roadmap.tag] : [],
     message: checkinThreadIntro(record.userId, roadmap),
   });
-  await sendMessage(env, threadId, post);
-  return threadId;
+  await sendMessage(env, record.threadId, post);
 }
