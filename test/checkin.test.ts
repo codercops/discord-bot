@@ -189,6 +189,54 @@ describe("/checkin", () => {
     expect(await env.STATE.get(`checkin:${ai.id}:u1`)).toBeNull();
   });
 
+  it("retries into the same thread when the first post to a new thread fails", async () => {
+    const options = { userId: user.id, name: user.name, roadmapId: ai.id, now: new Date("2026-10-11T08:00:00Z") };
+    let failed = false;
+    const first = mockFetch(undefined, (call) => {
+      if (!failed && call.url.endsWith("/channels/msg-1/messages")) {
+        failed = true;
+        return new Response("{}", { status: 500 });
+      }
+      return undefined;
+    });
+
+    await expect(recordCheckin(env, cfg, options)).rejects.toThrow("Discord 500");
+    expect(await env.STATE.get(`checkin:${ai.id}:u1`)).toBeNull();
+    expect(await env.STATE.get(`checkin-thread:${ai.id}:u1`)).toBe("msg-1");
+    first.clear();
+
+    const outcome = await recordCheckin(env, cfg, options);
+    const paths = first.discord().map((c) => c.url.replace("https://discord.com/api/v10", ""));
+    expect(paths).toEqual(["/channels/msg-1/messages"]);
+    expect(outcome?.threadId).toBe("msg-1");
+    expect(await env.STATE.get<CheckinRecord>(`checkin:${ai.id}:u1`, "json")).toMatchObject({ day: 1, checkins: 1, threadId: "msg-1" });
+    expect(await env.STATE.get(`checkin-thread:${ai.id}:u1`)).toBeNull();
+  });
+
+  it("retries into the replacement thread when the post there fails after a 404", async () => {
+    mockFetch();
+    await checkin([{ name: "roadmap", value: ai.id }], "2026-10-11T08:00:00Z");
+    const options = { userId: user.id, name: user.name, roadmapId: ai.id, now: new Date("2026-10-12T08:00:00Z") };
+
+    const deleted = (call: { url: string }) => call.url.endsWith("/channels/msg-1/messages") ? new Response("{}", { status: 404 }) : undefined;
+    mockFetch(undefined, (call) => {
+      if (call.url.endsWith("/channels/forum-ai/threads")) return new Response(JSON.stringify({ id: "new-thread" }), { status: 200 });
+      if (call.url.endsWith("/channels/new-thread/messages")) return new Response("{}", { status: 500 });
+      return deleted(call);
+    });
+    await expect(recordCheckin(env, cfg, options)).rejects.toThrow("Discord 500");
+    expect(await env.STATE.get<CheckinRecord>(`checkin:${ai.id}:u1`, "json")).toMatchObject({ day: 1, threadId: "msg-1" });
+
+    const retry = mockFetch(undefined, (call) => call.url.endsWith("/channels/forum-ai/threads")
+      ? new Response(JSON.stringify({ id: "stray" }), { status: 200 })
+      : deleted(call));
+    const outcome = await recordCheckin(env, cfg, options);
+    const paths = retry.discord().map((c) => c.url.replace("https://discord.com/api/v10", ""));
+    expect(paths).toEqual(["/channels/new-thread/messages"]);
+    expect(outcome?.threadId).toBe("new-thread");
+    expect(await env.STATE.get(`checkin-thread:${ai.id}:u1`)).toBeNull();
+  });
+
   it("opens a new thread when the old one was deleted", async () => {
     const first = mockFetch();
     await checkin([{ name: "roadmap", value: ai.id }], "2026-10-11T08:00:00Z");
