@@ -208,6 +208,12 @@ describe("leaderboardPage", () => {
     expect(leaderboardPage({ ...board, rows: [] }, program, links, during)).toContain("No merged pull requests counted yet");
   });
 
+  it("says when an unstarted program starts on an empty board", () => {
+    const upcoming = leaderboardPage({ ...board, rows: [] }, program, links, new Date("2026-09-01T00:00:00Z"));
+    expect(upcoming).toContain("Starts Oct 1, 2026. PRs merged before then don't count for it.");
+    expect(upcoming).not.toContain("be the first");
+  });
+
   it("shows final results once the program is over", () => {
     const ended = leaderboardPage(board, program, links, after);
     expect(ended).toContain('<p class="status ended">Ended. These are the final results.</p>');

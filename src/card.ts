@@ -172,6 +172,7 @@ export interface BoardCardInput {
 export function boardSvg(input: BoardCardInput): string {
   const { program, rows, avatars, now, site } = input;
   const ended = programStatus(program, now) === "ended";
+  const upcoming = programStatus(program, now) === "upcoming";
   const state = boardState(program, now);
   const prs = mergedPrs(rows);
   const title = `${program.title} leaderboard`;
@@ -215,8 +216,9 @@ ${markSvg}
     .join("\n");
 
   const empty = ended ? "No merged pull requests were counted" : "No merged pull requests yet";
+  const emptyNote = ended ? "" : upcoming ? "PRs merged before then don't count." : "Pick an issue and be the first.";
   const emptySvg = `<text x="600" y="392" text-anchor="middle" ${MONO} font-size="${fitMono(empty, 1000, 44)}" fill="${C.fg}">${empty}</text>
-${ended ? "" : `<text x="600" y="446" text-anchor="middle" ${SANS} font-size="28" fill="${C.muted}">Pick an issue and be the first.</text>`}`;
+${emptyNote ? `<text x="600" y="446" text-anchor="middle" ${SANS} font-size="28" fill="${C.muted}">${emptyNote}</text>` : ""}`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}">
 <defs>

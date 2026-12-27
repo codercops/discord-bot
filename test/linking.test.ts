@@ -388,6 +388,20 @@ describe("/link, /unlink and /me", () => {
     });
   });
 
+  describe("/leaderboard before the program starts", () => {
+    const before = new Date("2026-09-01T10:00:00Z");
+
+    it("says when it starts and doesn't search GitHub for the board", async () => {
+      const e = makeEnv();
+      const fetched = mockFetch();
+      const reply = await runCommand({ name: "leaderboard", options: [{ name: "program", value: "2026-10" }] }, user, e, getConfig(e), before);
+      const text = reply.embeds?.[0]?.description ?? "";
+      expect(text).toContain("Starts Oct 1, 2026 (UTC). PRs merged before then don't count for it.");
+      expect(text).not.toContain("be the first");
+      expect(fetched.calls.filter((c) => c.url.includes("/search/issues"))).toHaveLength(0);
+    });
+  });
+
   it("/me recovers a renamed GitHub login by id and uses it for counts, roles and standing", async () => {
     await saveLink(env, ada);
     const other = { ...ada, discordId: "77", githubLogin: "bob", githubId: "9002" };

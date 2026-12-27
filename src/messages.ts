@@ -138,6 +138,8 @@ export function leaderboardMessage(
   program: Program,
   opts: {
     final?: boolean;
+    /** True when the program hasn't started yet. */
+    upcoming?: boolean;
     limit?: number;
     /** The program's public page. */
     url?: string;
@@ -168,6 +170,9 @@ export function leaderboardMessage(
     if (opts.final) {
       description = "No merged pull requests were counted.";
       if (opts.finalNote) description += `\n\n${opts.finalNote}`;
+    } else if (opts.upcoming) {
+      const starts = program.start.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+      description = `Starts ${starts} (UTC). PRs merged before then don't count for it.`;
     } else {
       description = "No merged PRs counted yet. Pick a starter issue and be the first.";
     }

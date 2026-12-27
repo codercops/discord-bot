@@ -297,6 +297,12 @@ describe("leaderboardMessage", () => {
     expect(empty?.description).toContain("No merged PRs counted yet");
     expect(empty?.description).toContain("be the first");
   });
+
+  it("says when an unstarted program starts instead of asking anyone to be first", () => {
+    const empty = leaderboardMessage({ ...board, rows: [] }, program, { upcoming: true }).embeds?.[0];
+    expect(empty?.description).toBe("Starts Oct 1, 2026 (UTC). PRs merged before then don't count for it.");
+    expect(empty?.description).not.toContain("be the first");
+  });
 });
 
 describe("starterIssuesReply", () => {

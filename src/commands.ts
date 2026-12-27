@@ -80,9 +80,13 @@ export async function runCommand(
       case "leaderboard": {
         const program = findProgram(cfg, option("program")) ?? currentProgram(cfg, now);
         if (!program) return { content: "There's no contributor program right now." };
-        const board = await getLeaderboard(env, cfg, program);
+        const status = programStatus(program, now);
+        // An unstarted program's board is empty by definition, so there's
+        // nothing to fetch: searching GitHub for its future window is wasted.
+        const board = status === "upcoming" ? { rows: [], generatedAt: now.toISOString() } : await getLeaderboard(env, cfg, program);
         return leaderboardMessage(board, program, {
-          final: programStatus(program, now) === "ended",
+          final: status === "ended",
+          upcoming: status === "upcoming",
           url: leaderboardUrl(cfg, program),
           finalNote: cfg.finalResultsNote,
           members: await linkedMembers(env, board.rows.slice(0, 10).map((r) => r.login)),
