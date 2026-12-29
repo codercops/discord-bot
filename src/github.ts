@@ -187,9 +187,19 @@ export async function searchMergedPrs(env: Env, cfg: Config, program: Program): 
  */
 export async function countMergedPrs(env: Env, cfg: Config, login: string, exceptUrl?: string): Promise<number> {
   const q = ["is:pr", "is:merged", `author:${login}`, ...cfg.repos.map((r) => `repo:${cfg.org}/${r}`)].join(" ");
-  const query = new URLSearchParams({ q, per_page: "100" });
-  const result = await gh<SearchResult>(env, `/search/issues?${query}`);
-  if (result.incomplete_results) throw new GithubError(503, "GitHub search returned incomplete results");
-  const listed = exceptUrl !== undefined && result.items.some((item) => item.html_url === exceptUrl);
-  return result.total_count - (listed ? 1 : 0);
+  // Without an exclusion the first page is enough: total_count is the answer.
+  // With one, the excluded PR can sit on any page, so walk them all (the
+  // search API returns at most 1000 results) before deciding it is absent.
+  let total = 0;
+  let listed = false;
+  for (let page = 1; page <= 10; page++) {
+    const query = new URLSearchParams({ q, per_page: "100", page: String(page) });
+    const result = await gh<SearchResult>(env, `/search/issues?${query}`);
+    if (result.incomplete_results) throw new GithubError(503, "GitHub search returned incomplete results");
+    total = result.total_count;
+    if (exceptUrl === undefined) break;
+    if (result.items.some((item) => item.html_url === exceptUrl)) listed = true;
+    if (listed || result.items.length < 100) break;
+  }
+  return total - (listed ? 1 : 0);
 }

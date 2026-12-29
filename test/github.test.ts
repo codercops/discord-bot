@@ -271,6 +271,30 @@ describe("searchMergedPrs", () => {
   });
 });
 
+describe("countMergedPrs exceptUrl paging", () => {
+  const item = (n: number) => ({ html_url: `https://github.com/codercops/chatcops/pull/${n}` });
+
+  it("finds the excluded PR on the second page", async () => {
+    const env = makeEnv();
+    github((auth, url) => {
+      const page = url.searchParams.get("page");
+      const items = page === "2" ? [item(101)] : Array.from({ length: 100 }, (_, i) => item(i + 1));
+      return json({ total_count: 101, items });
+    });
+    expect(await countMergedPrs(env, getConfig(env), "ada", item(101).html_url)).toBe(100);
+  });
+
+  it("does not subtract when the excluded PR is on no page", async () => {
+    const env = makeEnv();
+    github((auth, url) => {
+      const page = url.searchParams.get("page");
+      const items = page === "2" ? [item(101)] : Array.from({ length: 100 }, (_, i) => item(i + 1));
+      return json({ total_count: 101, items });
+    });
+    expect(await countMergedPrs(env, getConfig(env), "ada", item(999).html_url)).toBe(101);
+  });
+});
+
 describe("countMergedPrs with incomplete results", () => {
   it("throws instead of reporting a count that is too low", async () => {
     const env = makeEnv();
