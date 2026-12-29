@@ -8,7 +8,7 @@ import { getLeaderboard } from "./leaderboard";
 import { GithubError, mergedPrQuery } from "./github";
 import { linkedMembers } from "./links";
 import { completeLink } from "./linking";
-import { leaderboardMessage, LINK_BUTTON_ID, streaksMessage } from "./messages";
+import { leaderboardMessage, LINK_BUTTON_ID, programStartMessage, streaksMessage } from "./messages";
 import { linkingEnabled } from "./oauth";
 import { BOARD_ROWS, boardSvg, boardVersion, cardSvg } from "./card";
 import { contributorPage, FAVICON_SVG, leaderboardJson, leaderboardPage, noticePage, sponsorsJson, sponsorsPage, standing } from "./page";
@@ -458,30 +458,27 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 }
 
 // Mondays: the leaderboard of every running program, plus the learning streaks.
-// Any day: the final results of a program that has just ended, once, and a
-// refresh of the sponsor list.
+// Any day: the start post of a program that has just started and the final
+// results of one that has just ended, each once, and a sponsor refresh.
 async function dailyPosts(env: Env, cfg: Config, now: Date): Promise<void> {
   const monday = now.getUTCDay() === 1;
   // Each post on its own: one failing doesn't stop the rest. Failures are only
   // logged, not thrown, so the run never ends as failed and gets retried with
   // posts that already went out.
-  const attempt = async (post: string, send: () => Promise<void>) => {
+  const attempt = async (post: string, send: () => Promise<void>): Promise<boolean> => {
     try {
       await send();
+      return true;
     } catch (err) {
       console.error("daily post failed", post, err);
+      return false;
     }
   };
+  // Final results first, so on the day one program ends and the next starts,
+  // the results go out before the start post.
   for (const program of cfg.programs) {
     const status = programStatus(program, now);
     const url = leaderboardUrl(cfg, program);
-    if (status === "running" && monday) {
-      await attempt(`leaderboard ${program.id}`, async () => {
-        const board = await getLeaderboard(env, cfg, program, { fresh: true });
-        const members = await linkedMembers(env, board.rows.slice(0, 10).map((r) => r.login));
-        await sendMessage(env, env.CHANNEL_LEADERBOARD, leaderboardMessage(board, program, { url, members }));
-      });
-    }
     // Only in the week after the end, so adding an old program to the config
     // doesn't announce it.
     if (status === "ended" && now.getTime() - program.end.getTime() <= WEEK_MS) {
@@ -507,6 +504,31 @@ async function dailyPosts(env: Env, cfg: Config, now: Date): Promise<void> {
           })
         );
         await env.STATE.put(posted, now.toISOString());
+      });
+    }
+  }
+
+  for (const program of cfg.programs) {
+    const status = programStatus(program, now);
+    const url = leaderboardUrl(cfg, program);
+    let announced = false;
+    // Only in the week after the start, so adding an older program to the
+    // config doesn't announce it. The KV mark goes in after sending, so a
+    // failed send is tried again on the next run.
+    if (status === "running" && now.getTime() - program.start.getTime() <= WEEK_MS) {
+      await attempt(`program start ${program.id}`, async () => {
+        const posted = `started:${program.id}`;
+        if (await env.STATE.get(posted)) return;
+        await sendMessage(env, env.CHANNEL_LEADERBOARD, programStartMessage(program, { url }));
+        await env.STATE.put(posted, now.toISOString());
+        announced = true;
+      });
+    }
+    if (status === "running" && monday && !(announced && program.start.getUTCDay() === 1)) {
+      await attempt(`leaderboard ${program.id}`, async () => {
+        const board = await getLeaderboard(env, cfg, program, { fresh: true });
+        const members = await linkedMembers(env, board.rows.slice(0, 10).map((r) => r.login));
+        await sendMessage(env, env.CHANNEL_LEADERBOARD, leaderboardMessage(board, program, { url, members }));
       });
     }
   }

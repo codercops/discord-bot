@@ -325,6 +325,62 @@ describe("scheduled leaderboard", () => {
     expect(desc).not.toContain("**u11**: run `/link`");
   });
 
+  it("announces a program once, on the first run after it starts", async () => {
+    const fetched = mockFetch();
+    await run("2026-10-01T04:30:00Z");
+    expect(fetched.discord()).toHaveLength(1);
+    const embed = fetched.discord()[0]?.body.embeds[0];
+    expect(embed.title).toBe("Hacktoberfest 2026 has started");
+    expect(embed.description).toContain("Oct 1 to Oct 31, 2026 (UTC)");
+    expect(embed.description).toContain("hacktoberfest-accepted");
+    expect(embed.description).toContain("/issues");
+    await run("2026-10-02T04:30:00Z");
+    expect(fetched.discord()).toHaveLength(1);
+  });
+
+  it("tries the start post again on the next run if sending fails", async () => {
+    let fail = true;
+    const fetched = mockFetch(undefined, () => (fail ? new Response("no", { status: 500 }) : undefined));
+    await run("2026-10-01T04:30:00Z");
+    fail = false;
+    await run("2026-10-02T04:30:00Z");
+    const titles = fetched.discord().map((c) => c.body.embeds[0].title);
+    expect(titles).toEqual(["Hacktoberfest 2026 has started", "Hacktoberfest 2026 has started"]);
+    await run("2026-10-03T04:30:00Z");
+    expect(fetched.discord()).toHaveLength(2);
+  });
+
+  it("doesn't announce a program that started long before it was added", async () => {
+    const fetched = mockFetch();
+    await run("2026-10-20T04:30:00Z");
+    expect(fetched.discord()).toHaveLength(0);
+  });
+
+  it("sends the start post instead of the weekly board when a program starts on a Monday", async () => {
+    env = makeEnv({
+      PROGRAMS: [{ ...OCTOBER, id: "2026-12", title: "December 2026", start: "2026-12-07T00:00:00Z", end: "2026-12-31T23:59:59Z" }],
+    });
+    const fetched = mockFetch();
+    await run("2026-12-07T04:30:00Z"); // a Monday
+    expect(fetched.discord()).toHaveLength(1);
+    expect(fetched.discord()[0]?.body.embeds[0].title).toBe("December 2026 has started");
+  });
+
+  it("posts final results before the next program's start post", async () => {
+    env = makeEnv({
+      PROGRAMS: [
+        { ...OCTOBER, id: "2026-11", title: "November 2026", start: "2026-11-01T00:00:00Z", end: "2026-11-30T23:59:59Z" },
+        { ...OCTOBER, id: "2026-12", title: "December 2026", start: "2026-12-01T00:00:00Z", end: "2026-12-31T23:59:59Z" },
+      ],
+    });
+    const fetched = mockFetch();
+    await run("2026-12-01T04:30:00Z");
+    expect(fetched.discord().map((c) => c.body.embeds[0].title)).toEqual([
+      "November 2026 leaderboard: final results",
+      "December 2026 has started",
+    ]);
+  });
+
   it("doesn't announce a program that ended long before it was added", async () => {
     const fetched = mockFetch();
     await run("2026-11-20T04:30:00Z");
@@ -351,6 +407,7 @@ describe("scheduled leaderboard", () => {
     await run("2026-11-02T04:30:00Z");
     expect(fetched.discord().map((c) => c.body.embeds[0].title)).toEqual([
       "Hacktoberfest 2026 leaderboard: final results",
+      "November sprint has started",
       "November sprint leaderboard",
     ]);
   });
@@ -365,7 +422,7 @@ describe("scheduled leaderboard", () => {
     });
     // Doesn't throw, so the run isn't retried with the November board already out.
     await expect(run("2026-11-02T04:30:00Z")).resolves.toBeUndefined();
-    expect(fetched.discord().map((c) => c.body.embeds[0].title)).toEqual(["November sprint leaderboard"]);
+    expect(fetched.discord().map((c) => c.body.embeds[0].title)).toEqual(["November sprint has started", "November sprint leaderboard"]);
     expect(error).toHaveBeenCalledWith("daily post failed", "final results 2026-10", expect.any(Error));
   });
 

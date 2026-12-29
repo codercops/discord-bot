@@ -6,6 +6,7 @@ import type { ActionRow, Button, Embed, MessagePayload } from "./discord";
 import type { StarterIssue } from "./github";
 import type { Leaderboard, LeaderboardRow } from "./leaderboard";
 import type { ProgramStatus } from "./programs";
+import { dateRange } from "./page";
 
 const COLOR = { open: 0x2ea043, claimed: 0x8b949e, done: 0x8957e5, unavailable: 0xf85149, release: 0x1f6feb, merged: 0x8957e5, gold: 0xd4a72c };
 
@@ -204,6 +205,21 @@ export function leaderboardMessage(
     timestamp: board.generatedAt,
   };
   return { embeds: [embed] };
+}
+
+export function programStartMessage(program: Program, opts: { url?: string } = {}): MessagePayload {
+  const { title, repos, label, start, end, minPrs, topN, reward, note } = program;
+  const lines = [
+    `${dateRange(start, end)}.`,
+    `Merged PRs labeled ${label} in ${repos.join(", ")} count.`,
+    `The top ${topN} with at least ${minPrs} merged PRs get ${reward}.`,
+  ];
+  if (note) lines.push(note);
+  lines.push("Run `/issues` to find something to work on.");
+  if (opts.url) lines.push(`[Full leaderboard and rules](${opts.url})`);
+  return {
+    embeds: [{ title: truncate(`${title} has started`, 256), url: opts.url, description: truncate(lines.join("\n"), 4000), color: COLOR.gold }],
+  };
 }
 
 export function starterIssuesReply(

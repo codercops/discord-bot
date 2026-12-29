@@ -29,7 +29,7 @@ It runs on Cloudflare Workers. There is no server to keep alive and no Discord g
 | `GET /sponsors`, `GET /sponsors.json` | Anyone | Everyone who sponsors the accounts in `SPONSOR_ACCOUNTS` publicly on GitHub, as a page or as JSON. GitHub's GraphQL API takes no anonymous calls, so this needs `GITHUB_TOKEN`. Cached for ten minutes. |
 | `GET /link/callback` | Discord, after a member approves `/link` | Reads the member's verified GitHub connection, stores the link and hands out any role they've earned. |
 | cron | Cloudflare, every minute | Looks for members who just joined and welcomes them. |
-| cron | Cloudflare, every day at 04:30 UTC | On Mondays, posts the leaderboard of each running program and the learning streaks. On any day, posts the final results of a program that has just ended and refreshes the sponsor list. |
+| cron | Cloudflare, every day at 04:30 UTC | On Mondays, posts the leaderboard of each running program and the learning streaks. On any day, posts the start announcement of a program that has just started, the final results of one that has just ended, and refreshes the sponsor list. |
 
 A small KV namespace remembers which Discord message belongs to which issue, caches the leaderboards for a few minutes, stores each learner's check-in progress and each member's GitHub link, and remembers our sponsors.
 
