@@ -1,5 +1,6 @@
-// Slash command handlers. The command names and options are registered with
-// Discord by scripts/register-commands.mjs; keep the two in sync.
+// Slash command handlers. Names, options and descriptions live in
+// scripts/commands.ts; test/commands.test.ts keeps them in sync, and
+// description changes there need `npm run register` to reach Discord.
 import { listCheckins, localDate, rankStreaks, recordCheckin } from "./checkin";
 import type { Config, Env } from "./config";
 import type { MessagePayload } from "./discord";
