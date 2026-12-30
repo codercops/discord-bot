@@ -1,5 +1,6 @@
-// Slash command handlers. The command names and options are registered with
-// Discord by scripts/register-commands.mjs; keep the two in sync.
+// Slash command handlers. Names, options and descriptions live in
+// scripts/commands.ts; test/commands.test.ts keeps them in sync, and
+// description changes there need `npm run register` to reach Discord.
 import { listCheckins, localDate, rankStreaks, recordCheckin } from "./checkin";
 import type { Config, Env } from "./config";
 import type { MessagePayload } from "./discord";
@@ -80,9 +81,13 @@ export async function runCommand(
       case "leaderboard": {
         const program = findProgram(cfg, option("program")) ?? currentProgram(cfg, now);
         if (!program) return { content: "There's no contributor program right now." };
-        const board = await getLeaderboard(env, cfg, program);
+        const status = programStatus(program, now);
+        // An unstarted program's board is empty by definition, so there's
+        // nothing to fetch: searching GitHub for its future window is wasted.
+        const board = status === "upcoming" ? { rows: [], generatedAt: now.toISOString() } : await getLeaderboard(env, cfg, program);
         return leaderboardMessage(board, program, {
-          final: programStatus(program, now) === "ended",
+          final: status === "ended",
+          upcoming: status === "upcoming",
           url: leaderboardUrl(cfg, program),
           finalNote: cfg.finalResultsNote,
           members: await linkedMembers(env, board.rows.slice(0, 10).map((r) => r.login)),

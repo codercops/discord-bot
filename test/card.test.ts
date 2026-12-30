@@ -165,6 +165,13 @@ describe("boardSvg", () => {
     expect(boardSvg({ ...base, rows: [], avatars: [], now: new Date("2026-09-01T00:00:00Z") })).toContain(">STARTS OCT 1</text>");
   });
 
+  it("tells people an unstarted program doesn't count PRs yet instead of asking them to be first", () => {
+    const upcoming = boardSvg({ ...base, rows: [], avatars: [], now: new Date("2026-09-01T00:00:00Z") });
+    expect(upcoming).toContain(">STARTS OCT 1</text>");
+    expect(upcoming).toContain(">PRs merged before then don't count.</text>");
+    expect(upcoming).not.toContain("be the first");
+  });
+
   it("fits a 39 character login before the top N mark", () => {
     const long = "a".repeat(39);
     const svg = boardSvg({ ...base, rows: [row(long, 9, true, true)], avatars: [pic] });

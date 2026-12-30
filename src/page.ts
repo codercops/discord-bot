@@ -242,7 +242,7 @@ export function leaderboardPage(
 <p class="lede">Merged pull requests in ${escapeHtml(repos)}, ${when}.</p>
 <p class="status ${state.status}">${escapeHtml(state.text)}</p>
 ${unlinkedNotice}
-${board.rows.length ? `<ol class="board">\n${rows}\n</ol>` : `<div class="board"><p class="empty">${state.status === "ended" ? "No merged pull requests were counted." : "No merged pull requests counted yet. Pick an issue and be the first."}</p></div>`}
+${board.rows.length ? `<ol class="board">\n${rows}\n</ol>` : `<div class="board"><p class="empty">${state.status === "ended" ? "No merged pull requests were counted." : state.status === "upcoming" ? `${state.text}. PRs merged before then don't count for it.` : "No merged pull requests counted yet. Pick an issue and be the first."}</p></div>`}
 <section class="rules">
 <h2>How it works</h2>
 <p>A pull request counts when it's merged into one of the repos above during the window and carries the <code>${escapeHtml(label)}</code> label. Only PRs for issues that were assigned to you count.</p>

@@ -65,7 +65,7 @@ export const manifest = {
     project(
       "ogcops",
       "OGCOPS",
-      "A free Open Graph image generator with over 100 templates, previews for 8 platforms and a free REST API. No login and no watermarks.",
+      "A free Open Graph image generator with over 180 templates, previews for 8 platforms and a free REST API. No login and no watermarks.",
       "https://og.codercops.com",
       "dev",
       ["open-graph", "image-generation", "seo", "typescript", "web"]
