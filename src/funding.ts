@@ -123,7 +123,7 @@ export const manifest = {
         name: "Maintainer time",
         description:
           "Paid hours for reviewing pull requests, triaging issues, mentoring new contributors and shipping releases across the four projects.",
-        amount: 12000,
+        amount: 10000,
         currency: "USD",
         frequency: "yearly",
         channels: ["github-sponsors", "bank"],
