@@ -112,7 +112,7 @@ describe("GET /sponsors", () => {
     expect(html).toContain("&lt;b&gt;Ada&lt;/b&gt;");
     expect(html).not.toContain("<b>Ada</b>");
     expect(html).toContain('<li class="organization">');
-    expect(html).toContain('href="https://github.com/sponsors/anurag629"');
+    expect(html).toContain('href="https://github.com/sponsors/codercops"');
     expect(fetched.calls.filter((c) => c.url === "https://api.github.com/graphql").map((c) => c.body.variables.login)).toEqual([
       "codercops",
       "anurag629",
@@ -126,7 +126,7 @@ describe("GET /sponsors", () => {
     const res = await worker.fetch(new Request("https://oss.example/sponsors.json"), sponsorEnv(), ctx);
     expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
     const body = (await res.json()) as any;
-    expect(body.becomeASponsor).toBe("https://github.com/sponsors/anurag629");
+    expect(body.becomeASponsor).toBe("https://github.com/sponsors/codercops");
     expect(body.sponsors).toEqual([
       expect.objectContaining({ login: "acme", name: "Acme", kind: "organization", current: true, url: "https://github.com/acme" }),
     ]);

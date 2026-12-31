@@ -17,9 +17,9 @@ export const MIRROR_URL = "https://raw.githubusercontent.com/codercops/.github/m
 export const MANIFEST_URLS = [MANIFEST_URL, MIRROR_URL];
 const WELL_KNOWN = "https://oss.codercops.com/.well-known/funding-manifest-urls";
 
-// GitHub Sponsors for the org is added here once the codercops listing is live.
-// The Sponsor buttons on /sponsors and the leaderboard pages point here too.
-export const SPONSORS_URL = "https://github.com/sponsors/anurag629";
+// GitHub Sponsors for the org. The Sponsor buttons on /sponsors and the
+// leaderboard pages point here too.
+export const SPONSORS_URL = "https://github.com/sponsors/codercops";
 
 const project = (
   guid: string,
@@ -50,7 +50,7 @@ export const manifest = {
     name: "CODERCOPS",
     email: "hello@codercops.com",
     description:
-      "CODERCOPS is a small software studio in India. We build and maintain four MIT-licensed developer tools: an embeddable AI chat widget, an OG image generator, a set of in-browser developer utilities, and the bot that runs our contributor community. All of them are free to use and self-host. We don't sell them or a hosted version of them. Close to 60 people have had pull requests merged across the four repos, many of them first-time open source contributors.",
+      "CODERCOPS is a small software studio in India. We build and maintain four MIT-licensed developer tools: an embeddable AI chat widget, an OG image generator, a set of in-browser developer utilities, and the bot that runs our contributor community. All of them are free to use and self-host. We don't sell them or a hosted version of them. 72 people outside our team have had pull requests merged across the four repos, many of them first-time open source contributors.",
     webpageUrl: { url: "https://oss.codercops.com", wellKnown: WELL_KNOWN },
   },
   projects: [
