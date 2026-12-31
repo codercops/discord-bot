@@ -17,9 +17,9 @@ export const MIRROR_URL = "https://raw.githubusercontent.com/codercops/.github/m
 export const MANIFEST_URLS = [MANIFEST_URL, MIRROR_URL];
 const WELL_KNOWN = "https://oss.codercops.com/.well-known/funding-manifest-urls";
 
-// GitHub Sponsors for the org is added here once the codercops listing is live.
-// The Sponsor buttons on /sponsors and the leaderboard pages point here too.
-export const SPONSORS_URL = "https://github.com/sponsors/anurag629";
+// GitHub Sponsors for the org. The Sponsor buttons on /sponsors and the
+// leaderboard pages point here too.
+export const SPONSORS_URL = "https://github.com/sponsors/codercops";
 
 const project = (
   guid: string,
